@@ -1,0 +1,7 @@
+{
+  "name": "geo-markdown-front",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "vars": { "GEO_ORIGIN": "https://site.example", "GEO_CACHE_VERSION": "1" },
+  "services": [{ "binding": "NEXT_APP", "service": "geo-markdown-next-origin" }]
+}

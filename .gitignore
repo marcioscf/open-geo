@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+.astro/
+.wrangler/
+.open-next/
+.geo-markdown/
+*.tsbuildinfo
+.env*
+!.env.example
+.dev.vars*
+!.dev.vars.example
+*.tgz
+docs/public/downloads/skills/
+docs/src/content/docs/skills/
+next-env.d.ts
