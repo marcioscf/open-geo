@@ -2,11 +2,18 @@
 title: Instalação no Next.js
 ---
 
-Use Next.js 16 App Router e Node 22.12 ou superior.
+Use Next.js 16 com App Router e Node.js 22.12 ou superior. O pacote ainda não está publicado no registro do npm. Para instalá-lo, clone o repositório ao lado do seu app e substitua `meu-app` pelo nome da pasta do projeto.
 
 ```sh
-npm install geo-markdown
+git clone https://github.com/marcioscf/open-geo.git
+cd open-geo
+npm ci
+npm pack --pack-destination ../meu-app
+cd ../meu-app
+npm install ./geo-markdown-0.1.0.tgz
 ```
+
+Se o build rodar em outra máquina, inclua o arquivo `.tgz` junto com o `package.json` e o `package-lock.json` do app.
 
 Adicione `geo.config.ts` ao lado de `app`. Use a origem pública do app e configure as rotas anônimas nas quais o conteúdo principal pode ser compartilhado.
 

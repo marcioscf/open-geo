@@ -1,51 +1,144 @@
-# geo-markdown
+# Open GEO · geo-markdown
 
-Sirva Markdown e HTML na mesma URL em projetos Next.js. Com `Accept: text/markdown`, o pacote entrega o arquivo `.md` da rota, reutiliza uma versão gerada ou converte o HTML público. A captura opcional cobre conteúdo que aparece depois da renderização no navegador.
+**Sirva HTML para navegadores e Markdown para agentes de IA na mesma URL do seu site Next.js.**
 
-## Instalação
+Quando um agente de IA lê o HTML de um guia, ele precisa separar as instruções dos menus, formulários e scripts. O `geo-markdown` extrai o conteúdo principal da página e preserva títulos, listas, exemplos de código e links. Você pode atualizar o site sem manter uma cópia em Markdown de cada página.
 
-```sh
-npm install geo-markdown
-```
+| Pedido para `/docs/instalacao` | O que o site entrega |
+| --- | --- |
+| Navegador com `Accept: text/html` | Página completa, com o layout e a navegação do site |
+| Agente com `Accept: text/markdown` | Conteúdo do guia em Markdown, pronto para leitura |
 
-Para testar o pacote localmente antes da publicação no npm, rode `npm ci` e `npm pack` e instale o tarball gerado no app.
+O Open GEO ajuda na parte técnica de **GEO (Generative Engine Optimization)** ao facilitar a leitura de documentação, artigos e outras páginas públicas por sistemas de IA. Oferecer Markdown não garante indexação ou citações.
 
-No Next.js 16 App Router, configure [o Proxy](examples/next/proxy.ts), [as rotas públicas](examples/next/geo.config.ts) e [o Route Handler](examples/next/app/geo-markdown-internal/render/route.ts). Use `skipProxyUrlNormalize: true` no `next.config` e defina `GEO_ORIGIN` como a origem pública do app. [Guia de instalação](docs/src/content/docs/instalacao.md)
+[Documentação](https://marcioscf.github.io/open-geo/) · [Exemplo Next.js](examples/next) · [Exemplo Cloudflare](examples/cloudflare) · [Skills de HTML para GEO](skills)
 
-```sh
-curl -i -H 'Accept: text/markdown' https://site.example/docs/install
-curl -I -H 'Accept: text/markdown' https://site.example/docs/install
-```
+## Teste o exemplo localmente
 
-`/docs/install` pode ter Markdown escrito à mão em `public/geo-markdown/docs/install/index.md`. A rota `/` usa `public/geo-markdown/index.md`. Uma regra como `/docs/**` inclui `/docs` e suas subrotas. Escolha rotas anônimas com conteúdo público estável. Requisições com cookies, autorização ou query seguem o fluxo normal do app.
-
-| Ambiente | Integração | Armazenamento |
-| --- | --- | --- |
-| Node com disco gravável | Route Handler do Next.js | Arquivos `.md` |
-| Vercel | Proxy em Node.js e Route Handler Edge | [Redis via HTTP](docs/src/content/docs/vercel.md) |
-| Cloudflare | Worker com Service Binding para o Next.js | [Redis via HTTP](docs/src/content/docs/cloudflare.md) |
-
-## Captura client-side
-
-Declare as rotas em `clientRoutes`, adicione o handler de captura e chame `signalMarkdownReady()` depois que o conteúdo público estiver no DOM. Configure `GEO_CAPTURE_SECRET` com o mesmo valor de pelo menos 32 bytes no app e no ambiente em que roda o comando. [Exemplo React](examples/next/app/docs/client/page.tsx) · [Guia de captura](docs/src/content/docs/captura.md)
+Use **Node.js 22.12 ou superior**, npm e Git.
 
 ```sh
-npm install -D playwright
-npx playwright install chromium
-npx geo-markdown capture https://site.example/docs/client
-```
-
-O navegador de captura usa uma sessão limpa e envia uma autorização temporária apenas ao endpoint de captura. O app guarda o Markdown por sete dias por padrão.
-
-## Desenvolvimento
-
-```sh
+git clone https://github.com/marcioscf/open-geo.git
+cd open-geo
 npm ci
-npm test
 npm run build
 npm run dev --workspace examples/next
 ```
 
-`npm run test:platforms` verifica a instalação a partir do tarball, os handlers do Next.js e os Workers. Instale o Chromium via Playwright ou aponte `GEO_CHROMIUM_PATH` para um Chromium disponível. `npm run docs:build` gera o site estático em `docs/dist`.
+Abra [localhost:3000](http://localhost:3000/) no navegador. Em outro terminal, compare os dois formatos da mesma página.
 
-As [Agent Skills](skills) estão versionadas no repositório. O site é gerado a partir dos mesmos arquivos `SKILL.md`. Em **Settings → Pages**, escolha **GitHub Actions** como origem da publicação.
+```sh
+curl -I -H 'Accept: text/html' http://localhost:3000/
+curl -i -H 'Accept: text/markdown' http://localhost:3000/
+```
+
+A primeira resposta indica `Content-Type: text/html`. Na segunda, procure `Content-Type: text/markdown` e confira as primeiras linhas geradas a partir do HTML.
+
+```md
+# Exemplo de negociação de Markdown
+
+Esta página é renderizada pelo servidor. O Markdown é gerado no primeiro pedido.
+```
+
+Para ver uma versão escrita à mão, peça o [manual do exemplo](examples/next/public/geo-markdown/docs/manual/index.md).
+
+```sh
+curl -sS -H 'Accept: text/markdown' http://localhost:3000/docs/manual
+```
+
+## Instale no seu projeto Next.js
+
+O pacote `geo-markdown` ainda não está publicado no registro do npm. Use `npm pack` para gerar o pacote localmente. Os passos abaixo usam **Next.js 16 com App Router** e um servidor Node.js com disco gravável.
+
+### 1. Gere e instale o pacote
+
+Com o repositório clonado e as dependências instaladas como no exemplo acima, pare o servidor com Ctrl+C. Na raiz de `open-geo`, substitua `../meu-app` pelo caminho do seu projeto.
+
+```sh
+npm pack --pack-destination ../meu-app
+cd ../meu-app
+npm install ./geo-markdown-0.1.0.tgz
+```
+
+Se o build rodar em outra máquina, inclua o arquivo `.tgz` junto com o `package.json` e o `package-lock.json` do app.
+
+### 2. Escolha as páginas públicas
+
+Crie `geo.config.ts` ao lado da pasta `app`. Neste exemplo, `/`, `/docs` e todas as subpáginas de `/docs` oferecem Markdown.
+
+```ts
+// geo.config.ts
+import type { MarkdownOptions } from 'geo-markdown';
+
+export const options = {
+  origin: process.env.GEO_ORIGIN ?? 'http://localhost:3000',
+  routes: ['/', '/docs/**'],
+} satisfies MarkdownOptions;
+```
+
+Em produção, defina `GEO_ORIGIN` com a origem pública do site, como `https://exemplo.com`. Escolha apenas páginas com o mesmo conteúdo para todos. Pedidos com cookies, cabeçalho `Authorization` ou parâmetros de consulta seguem o fluxo normal do app.
+
+### 3. Configure o Proxy do Next.js
+
+Adicione `skipProxyUrlNormalize: true` ao objeto de configuração em `next.config.ts` ou `next.config.mjs`. Crie `proxy.ts` ao lado de `geo.config.ts` para selecionar o formato pelo cabeçalho `Accept`.
+
+```ts
+// proxy.ts
+import { createNextMarkdownProxy } from 'geo-markdown/next';
+import { options } from './geo.config';
+
+export const proxy = createNextMarkdownProxy(options);
+export const config = { matcher: ['/((?!_next(?:/|$)|api(?:/|$)).*)'] };
+```
+
+### 4. Crie a rota de conversão e teste
+
+```ts
+// app/geo-markdown-internal/render/route.ts
+import { createNextMarkdownRoute } from 'geo-markdown/next';
+import { createFileStore } from 'geo-markdown/storage/fs';
+import { options } from '../../../geo.config';
+
+const handlers = createNextMarkdownRoute(options, {
+  store: createFileStore(process.env.GEO_CACHE_DIR),
+});
+
+export const GET = handlers.GET;
+export const HEAD = handlers.HEAD;
+```
+
+Inicie seu app com `npm run dev`. Em outro terminal, confira se a resposta contém o título e o texto da **sua** página inicial.
+
+```sh
+curl -i -H 'Accept: text/markdown' http://localhost:3000/
+```
+
+## De onde vem o Markdown?
+
+Para páginas renderizadas no servidor, o pacote busca o conteúdo nesta ordem.
+
+1. **Arquivo escrito à mão.** Para controlar a resposta de `/docs/instalacao`, crie `public/geo-markdown/docs/instalacao/index.md`. Para `/`, use `public/geo-markdown/index.md`.
+2. **Cache.** Uma conversão válida é reutilizada por 15 minutos por padrão. No Node.js, os arquivos ficam em `.geo-markdown/cache`.
+3. **HTML da página.** O conversor procura `<main>`, depois `<article>` e, por último, `<body>`. Remove menus de navegação, scripts e formulários, transforma links relativos em absolutos e devolve o Markdown na hora.
+
+Se o HTML vier com `Cache-Control: private`, `no-cache` ou `no-store`, a conversão não é salva. Isso é comum durante o desenvolvimento.
+
+## E se o conteúdo só aparecer depois que o JavaScript rodar?
+
+Para evitar que o agente receba apenas “Carregando…”, inclua a página em `routes` e `clientRoutes` e chame [`signalMarkdownReady()`](examples/next/app/docs/client/page.tsx) quando os dados estiverem visíveis. Configure a [rota de captura](examples/next/app/geo-markdown-internal/capture/route.ts) e defina o mesmo `GEO_CAPTURE_SECRET` de pelo menos 32 bytes no servidor e no terminal de captura.
+
+```sh
+npm install -D playwright
+npx playwright install chromium
+npx geo-markdown capture https://exemplo.com/docs/client
+```
+
+Só o navegador autorizado pelo comando envia o HTML renderizado. A captura fica disponível por sete dias por padrão. Antes da primeira captura ou após a expiração, pedidos exclusivos de Markdown recebem `503`. [Guia de captura](https://marcioscf.github.io/open-geo/captura/)
+
+## Guias e recursos
+
+- **Edge** — Use Redis via HTTP para compartilhar o cache entre instâncias. Veja os guias para [Vercel](https://marcioscf.github.io/open-geo/vercel/) e [Cloudflare Workers](https://marcioscf.github.io/open-geo/cloudflare/).
+- **Agent Skills** — Baixe as skills para [escrever HTML para GEO](https://marcioscf.github.io/open-geo/skills/html-para-geo/) e [auditar uma página](https://marcioscf.github.io/open-geo/skills/auditar-html-para-geo/).
+- **Desenvolvimento** — Na raiz do repositório, rode `npm test` para os testes unitários e `npm run docs:build` para gerar a documentação. Para `npm run test:platforms`, instale o Chromium via Playwright ou defina `GEO_CHROMIUM_PATH`.
+
+[Licença MIT](LICENSE)
